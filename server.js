@@ -24,22 +24,22 @@ if (!fs.existsSync(IMG_DIR)) {
 }
 
 if (!fs.existsSync(DATA_FILE)) {
-    // Preserves the existing memory images from the original gallery configuration[cite: 3]
+    // Preserves the existing memory images from the original gallery configuration
     const initialData = {
         "Memories": [
-            { src: 'img/photo1.jpg', caption: 'The Ceremony', type: 'image' },
-            { src: 'img/photo2.jpg', caption: 'Special Moments', type: 'image' },
-            { src: 'img/photo3.jpg', caption: 'Joyful Smiles', type: 'image' },
-            { src: 'img/photo4.jpg', caption: 'Celebration Time', type: 'image' },
-            { src: 'img/photo5.jpg', caption: 'Family & Friends', type: 'image' },
-            { src: 'img/photo6.jpg', caption: 'Precious Details', type: 'image' },
-            { src: 'img/photo7.jpg', caption: 'The Reception', type: 'image' },
-            { src: 'img/photo8.jpg', caption: 'Evening Glow', type: 'image' },
-            { src: 'img/photo9.jpg', caption: 'Forever Together', type: 'image' }
+            { src: 'img/photo1.jpg', caption: 'The Ceremony', uploadedBy: 'Sarad & Namuna', type: 'image' },
+            { src: 'img/photo2.jpg', caption: 'Special Moments', uploadedBy: 'Sarad & Namuna', type: 'image' },
+            { src: 'img/photo3.jpg', caption: 'Joyful Smiles', uploadedBy: 'Sarad & Namuna', type: 'image' },
+            { src: 'img/photo4.jpg', caption: 'Celebration Time', uploadedBy: 'Sarad & Namuna', type: 'image' },
+            { src: 'img/photo5.jpg', caption: 'Family & Friends', uploadedBy: 'Sarad & Namuna', type: 'image' },
+            { src: 'img/photo6.jpg', caption: 'Precious Details', uploadedBy: 'Sarad & Namuna', type: 'image' },
+            { src: 'img/photo7.jpg', caption: 'The Reception', uploadedBy: 'Sarad & Namuna', type: 'image' },
+            { src: 'img/photo8.jpg', caption: 'Evening Glow', uploadedBy: 'Sarad & Namuna', type: 'image' },
+            { src: 'img/photo9.jpg', caption: 'Forever Together', uploadedBy: 'Sarad & Namuna', type: 'image' }
         ],
-        "Thursday 22nd": [],
-        "Friday 23rd Oct": [],
-        "Saturday 24th October": []
+        "Thursday 28th Jan": [],
+        "Friday 29th Jan": [],
+        "Saturday 30th Jan": []
     };
     fs.writeFileSync(DATA_FILE, JSON.stringify(initialData, null, 2));
 }
@@ -54,20 +54,23 @@ app.get('/api/gallery', (req, res) => {
 });
 
 app.post('/api/upload', (req, res) => {
-    const { password, category, caption } = req.body;
+    const { password, category, caption, uploaderName } = req.body;
 
     if (password !== 'SaradNamuna') {
-        return res.status(401).json({ success: false, error: 'Incorrect password. Upload rejected to avoid fraud.' });
+        return res.status(401).json({ success: false, error: 'That password is incorrect. Please check and try again.' });
     }
 
     if (!req.files || !req.files.mediaFiles) {
         return res.status(400).json({ success: false, error: 'No files uploaded.' });
     }
 
-    const validCategories = ["Memories", "Thursday 22nd", "Friday 23rd Oct", "Saturday 24th October"];
+    const validCategories = ["Memories", "Thursday 28th Jan", "Friday 29th Jan", "Saturday 30th Jan"];
     if (!validCategories.includes(category)) {
         return res.status(400).json({ success: false, error: 'Invalid category selected.' });
     }
+
+    const cleanUploader = uploaderName && uploaderName.trim() ? uploaderName.trim().slice(0, 60) : 'Wedding Guest';
+    const cleanCaption = caption && caption.trim() ? caption.trim().slice(0, 140) : 'Wedding Moment';
 
     let uploadedFiles = req.files.mediaFiles;
     if (!Array.isArray(uploadedFiles)) {
@@ -108,16 +111,14 @@ app.post('/api/upload', (req, res) => {
             const newFileName = `photo${nextSerial}${fileExtension}`;
             const uploadPath = path.join(IMG_DIR, newFileName);
 
-            if (typeof uploadedFile.mv === 'function') {
-                uploadedFile.mvSync ? uploadedFile.mvSync(uploadPath) : fs.writeFileSync(uploadPath, uploadedFile.data);
-            } else {
-                fs.writeFileSync(uploadPath, uploadedFile.data);
-            }
+            fs.writeFileSync(uploadPath, uploadedFile.data);
 
             const isVideo = ['.mp4', '.mov', '.webm'].includes(fileExtension);
             const newItem = {
                 src: `img/${newFileName}`,
-                caption: caption ? caption.trim() : 'Wedding Moment',
+                caption: cleanCaption,
+                uploadedBy: cleanUploader,
+                uploadedAt: new Date().toISOString(),
                 type: isVideo ? 'video' : 'image'
             };
 
@@ -125,8 +126,12 @@ app.post('/api/upload', (req, res) => {
             addedItems.push(newItem);
         }
 
+        if (addedItems.length === 0) {
+            return res.status(400).json({ success: false, error: 'No supported image or video files were found.' });
+        }
+
         fs.writeFileSync(DATA_FILE, JSON.stringify(galleryData, null, 2));
-        return res.json({ success: true, message: `${addedItems.length} file(s) uploaded successfully!`, items: addedItems });
+        return res.json({ success: true, message: `${addedItems.length} file(s) uploaded! Thanks for sharing, ${cleanUploader}.`, items: addedItems });
 
     } catch (err) {
         return res.status(500).json({ success: false, error: err.toString() });
